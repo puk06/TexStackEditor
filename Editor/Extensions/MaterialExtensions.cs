@@ -11,14 +11,20 @@ namespace net.puk06.TexStackEditor.Editor.Extension
             bool found = false;
             ForEachTexture(material, (tex, _) =>
             {
-                if (Equals(tex, texture)) found = true;
+                if (Equals(tex, texture))
+                {
+                    found = true;
+                    return false;
+                }
+
+                return true;
             });
             return found;
         }
 
-        internal static void ForEachTexture(this Material material, Action<Texture, string> action)
+        internal static void ForEachTexture(this Material material, Func<Texture, string, bool> func)
         {
-            if (material == null || action == null) return;
+            if (material == null || func == null) return;
 
             var shader = material.shader;
             if (shader == null) return;
@@ -34,7 +40,8 @@ namespace net.puk06.TexStackEditor.Editor.Extension
                 var materialTexture = material.GetTexture(propName);
                 if (materialTexture == null) continue;
 
-                action(materialTexture, propName);
+                var resume = func(materialTexture, propName);
+                if (!resume) break;
             }
         }
     }

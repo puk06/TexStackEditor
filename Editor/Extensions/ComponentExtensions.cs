@@ -9,17 +9,12 @@ namespace net.puk06.TexStackEditor.Editor.Extension
         {
             if (!IsActiveComponent(component)) return false;
 
-            if (component is TSELayerStack layerStack)
+            return component switch
             {
-                return layerStack.TargetTexture != null;
-            }
-
-            if (component is TSELayerNode layerNode)
-            {
-                return layerNode.LayerNodeConfiguration.IsVisible;
-            }
-
-            return false;
+                TSELayerStack layerStack => layerStack.TargetTexture != null,
+                TSELayerNode layerNode => layerNode.LayerNodeConfiguration.IsVisible,
+                _ => false,
+            };
         }
 
         public static bool IsActiveComponent(this Component component)
