@@ -39,10 +39,10 @@ namespace net.puk06.TexStackEditor.Editor
         private static void AddEmptyLayerStack() => AddGameObject<TSELayerStack>("[Parent] TSE LayerStack", Selection.activeGameObject);
 
         [MenuItem(MenuBasePath + "Add Layer/Layer Folder", false, Pri + 2)]
-        private static void AddLayerFolder() => AddGameObject<TSELayerFolder>("[Layer Folder] TSE LayerFolder", Selection.activeGameObject);
+        private static void AddLayerFolder() => AddGameObject<TSELayerFolder>("[Layer Folder] TSE LayerFolder", Selection.activeGameObject, true);
 
         [MenuItem(MenuBasePath + "Add Layer/Texture Layer", false, Pri + 3)]
-        private static void AddLayer() => AddGameObject<TSETextureLayer>("[Texture] TSE TextureLayer", Selection.activeGameObject);
+        private static void AddLayer() => AddGameObject<TSETextureLayer>("[Texture] TSE TextureLayer", Selection.activeGameObject, true);
 
         [MenuItem(MenuBasePath + "Add Layer/Base Texture Layer", false, Pri + 4)]
         private static void AddBaseLayer()
@@ -55,7 +55,7 @@ namespace net.puk06.TexStackEditor.Editor
                 return;
             }
 
-            var layerComponent = AddGameObject<TSETextureLayer>("[Base Texture] TSE Texture Layer", Selection.activeGameObject);
+            var layerComponent = AddGameObject<TSETextureLayer>("[Base Texture] TSE Texture Layer", Selection.activeGameObject, true);
             layerComponent.LayerTexture = stackComponent.TargetTexture;
         }
 
@@ -237,14 +237,14 @@ namespace net.puk06.TexStackEditor.Editor
         }
 #endif
 
-        private static T AddGameObject<T>(string objectName, GameObject? parentObject = null)
+        private static T AddGameObject<T>(string objectName, GameObject? parentObject = null, bool siblingFirst = false)
             where T: Component
         {
             var tseObject = new GameObject(objectName);
             if (parentObject != null)
             {
                 tseObject.transform.SetParent(parentObject.transform);
-                tseObject.transform.SetAsFirstSibling();
+                if (siblingFirst) tseObject.transform.SetAsFirstSibling();
             }
 
             T component = Undo.AddComponent<T>(tseObject);
