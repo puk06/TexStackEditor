@@ -41,10 +41,12 @@ namespace net.puk06.TexStackEditor.Editor.Services
 
         internal static ExtendedRenderTexture? BuildNode(TSELayerNode node)
         {
-            if (node is TSELayerFolder folder) return Build(folder);
-            else if (node is TSETextureLayer texture) return Build(texture);
-
-            return null;
+            return node switch
+            {
+                TSELayerFolder folder => Build(folder),
+                TSETextureLayer layer => Build(layer),
+                _ => null
+            };
         }
 
         private static ExtendedRenderTexture? Build(TSELayerFolder folder)
