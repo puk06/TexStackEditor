@@ -105,8 +105,8 @@ namespace net.puk06.TexStackEditor.Editor.Services
         {
             for (int i = parent.childCount - 1; i >= 0; i--)
             {
-                var node = parent.GetChild(i).GetComponent<TSELayerNode>();
-                if (node != null) yield return node;
+                if (parent.GetChild(i).TryGetComponent<TSELayerNode>(out var node))
+                    yield return node;
             }
         }
 

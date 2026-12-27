@@ -64,8 +64,7 @@ namespace net.puk06.TexStackEditor.Editor
         private static void CreateFromColorChangerForUnity()
         {
             var activeObject = Selection.activeGameObject;
-            var colorChangerComponent = activeObject.GetComponent<ColorChangerForUnity>();
-            if (colorChangerComponent == null)
+            if (!activeObject.TryGetComponent<ColorChangerForUnity>(out var colorChangerComponent))
             {
                 Debug.LogError("ColorChangerForUnityコンポーネントが見つかりませんでした");
                 return;
@@ -111,8 +110,7 @@ namespace net.puk06.TexStackEditor.Editor
         private static void ConvertToTextureLayer()
         {
             var activeObject = Selection.activeGameObject;
-            var colorChangerComponent = activeObject.GetComponent<ColorChangerForUnity>();
-            if (colorChangerComponent == null)
+            if (!activeObject.TryGetComponent<ColorChangerForUnity>(out var colorChangerComponent))
             {
                 Debug.LogError("ColorChangerForUnityコンポーネントが見つかりませんでした");
                 return;
