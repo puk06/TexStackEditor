@@ -98,9 +98,11 @@ namespace net.puk06.TexStackEditor.Editor.Ndmf
 
             material.ForEachTexture((texture, propName) =>
             {
-                if (texture is not Texture2D originalTexture || !processedTextures.TryGetValue(originalTexture, out T processedTexture)) return;
+                if (texture is not Texture2D originalTexture || !processedTextures.TryGetValue(originalTexture, out T processedTexture)) return true;
                 if (newMaterial == null) newMaterial = UnityEngine.Object.Instantiate(material);
                 newMaterial.SetTexture(propName, processedTexture);
+
+                return true;
             });
 
             if (newMaterial != null) return newMaterial;
