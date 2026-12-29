@@ -157,7 +157,17 @@ namespace net.puk06.TexStackEditor.Editor.Services
                 return null;
             }
 
-            return externalLayerProvider.GetExternalLayerTexture();
+            var layerTexture = externalLayerProvider.GetExternalLayerTexture();
+            if (layerTexture == null) return null;
+
+            try
+            {
+                return Process(externalLayer, layerTexture);
+            }
+            finally
+            {
+                layerTexture.DisposeRenderTexture();
+            }
         }
 
         private static IEnumerable<TSELayerNode> GetNodes(Transform parent)
