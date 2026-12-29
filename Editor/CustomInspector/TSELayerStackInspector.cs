@@ -1,7 +1,7 @@
 #nullable enable
-using net.puk06.TexStackEditor.Editor.Models;
 using net.puk06.TexStackEditor.Editor.Services;
 using net.puk06.TexStackEditor.Editor.Utils;
+using net.puk06.TexStackEditor.Utils;
 using UnityEditor;
 using UnityEngine;
 
@@ -10,14 +10,14 @@ namespace net.puk06.TexStackEditor.Editor
     [CustomEditor(typeof(TSELayerStack))]
     internal class TSELayerStackInspector : TSEPreviewableInspector
     {
-        public override ExtendedRenderTexture? GeneratePreview()
+        public override RenderTexture? GeneratePreview()
         {
             var component = target as TSELayerStack;
             if (component == null || component.TargetTexture == null) return null;
             
             return TextureBuilder.Build(component);
         }
-        public override ExtendedRenderTexture? GenerateParentPreview() => null;
+        public override RenderTexture? GenerateParentPreview() => null;
 
         public override void OnInspectorGUI()
         {
@@ -59,16 +59,28 @@ namespace net.puk06.TexStackEditor.Editor
                 var outputTexture = TextureBuilder.Build(component);
                 if (outputTexture != null)
                 {
-                    var path = EditorUtility.SaveFilePanel(LocalizationUtils.Localize("Inspector.Stack.SaveTextureDialog.Title"), Application.dataPath, "OutputTexture.png", "png");
-                    if (!string.IsNullOrEmpty(path))
+                    try
                     {
-                        var outputTexture2D = outputTexture.ToTexture2D();
-                        var pngData = outputTexture2D.EncodeToPNG();
-                        System.IO.File.WriteAllBytes(path, pngData);
-                        AssetDatabase.Refresh();
-                        DestroyImmediate(outputTexture2D);
+                        var path = EditorUtility.SaveFilePanel(LocalizationUtils.Localize("Inspector.Stack.SaveTextureDialog.Title"), Application.dataPath, "OutputTexture.png", "png");
+                        if (!string.IsNullOrEmpty(path))
+                        {
+                            var outputTexture2D = outputTexture.ToTexture2D();
+                            try
+                            {
+                                var pngData = outputTexture2D.EncodeToPNG();
+                                System.IO.File.WriteAllBytes(path, pngData);
+                                AssetDatabase.Refresh();
+                            }
+                            finally
+                            {
+                                DestroyImmediate(outputTexture2D);
+                            }
+                        }
                     }
-                    outputTexture.Dispose();
+                    finally
+                    {
+                        outputTexture.DisposeRenderTexture();
+                    }
                 }
             }
         }

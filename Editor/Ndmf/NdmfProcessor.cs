@@ -4,53 +4,77 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using nadena.dev.ndmf;
 using net.puk06.TexStackEditor.Editor.Extension;
-using net.puk06.TexStackEditor.Editor.Models;
 using net.puk06.TexStackEditor.Editor.Services;
+using net.puk06.TexStackEditor.Utils;
 using UnityEngine;
 
 namespace net.puk06.TexStackEditor.Editor.Ndmf
 {
     internal class NdmfProcessor
     {
-        internal static Dictionary<Texture2D, ExtendedRenderTexture> ProcessAllComponents(IEnumerable<TSELayerStack> components, Action<TSELayerStack>? onSuccess = null, Action<TSELayerStack>? onFailed = null)
+        internal static Dictionary<Texture2D, RenderTexture> ProcessAllComponents(IEnumerable<TSELayerStack> components, Action<TSELayerStack>? onSuccess = null, Action<TSELayerStack>? onFailed = null)
         {
-            var result = new Dictionary<Texture2D, ExtendedRenderTexture>();
+            var result = new Dictionary<Texture2D, RenderTexture>();
 
-            foreach (var component in components)
+            try
             {
-                if (component.TargetTexture == null || result.ContainsKey(component.TargetTexture))
+                foreach (var component in components)
                 {
-                    onFailed?.Invoke(component);
-                    continue;
+                    if (component.TargetTexture == null || result.ContainsKey(component.TargetTexture))
+                    {
+                        onFailed?.Invoke(component);
+                        continue;
+                    }
+
+                    var processedRenderTexture = TextureBuilder.Build(component);
+                    if (processedRenderTexture == null)
+                    {
+                        onFailed?.Invoke(component);
+                        continue;
+                    }
+
+                    result.Add(component.TargetTexture, processedRenderTexture);
+                    onSuccess?.Invoke(component);
                 }
 
-                var processedRenderTexture = TextureBuilder.Build(component);
-                if (processedRenderTexture == null)
-                {
-                    onFailed?.Invoke(component);
-                    continue;
-                }
-
-                result.Add(component.TargetTexture, processedRenderTexture);
-                onSuccess?.Invoke(component);
+                return result;
             }
-
-            return result;
+            catch
+            {
+                foreach (var renderTexture in result.Values)
+                    renderTexture.DisposeRenderTexture();
+                result.Clear();
+                throw;
+            }
         }
 
-        internal static Dictionary<Texture2D, Texture2D> ConvertToTexture2DDictionary(Dictionary<Texture2D, ExtendedRenderTexture> processedTexturesDictionary)
+        internal static Dictionary<Texture2D, Texture2D> ConvertToTexture2DDictionary(Dictionary<Texture2D, RenderTexture> processedTexturesDictionary)
         {
             var result = new Dictionary<Texture2D, Texture2D>();
 
-            foreach (var processedKpv in processedTexturesDictionary)
+            try
             {
-                var convertedTexture = processedKpv.Value.ToTexture2D();
-                processedKpv.Value.Dispose();
+                foreach (var processedKpv in processedTexturesDictionary)
+                {
+                    var convertedTexture = processedKpv.Value.ToTexture2D();
+                    result.Add(processedKpv.Key, convertedTexture);
+                }
 
-                result.Add(processedKpv.Key, convertedTexture);
+                return result;
             }
-
-            return result;
+            catch
+            {
+                foreach (var texture in result.Values)
+                    UnityEngine.Object.DestroyImmediate(texture);
+                result.Clear();
+                throw;
+            }
+            finally
+            {
+                foreach (var renderTexture in processedTexturesDictionary.Values)
+                    renderTexture.DisposeRenderTexture();
+                processedTexturesDictionary.Clear();
+            }
         }
 
         internal static void ReplaceTexturesInRenderers(IEnumerable<Renderer> renderers, Dictionary<Texture2D, Texture2D> processedTexturesDictionary)

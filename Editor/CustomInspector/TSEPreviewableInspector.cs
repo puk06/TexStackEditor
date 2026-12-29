@@ -1,6 +1,6 @@
 #nullable enable
-using net.puk06.TexStackEditor.Editor.Models;
 using net.puk06.TexStackEditor.Editor.Utils;
+using net.puk06.TexStackEditor.Utils;
 using UnityEngine;
 using UnityEditor;
 
@@ -8,8 +8,8 @@ namespace net.puk06.TexStackEditor.Editor
 {
     internal abstract class TSEPreviewableInspector : UnityEditor.Editor
     {
-        private ExtendedRenderTexture? _previewTexture;
-        private ExtendedRenderTexture? _parentPreviewTexture;
+        private RenderTexture? _previewTexture;
+        private RenderTexture? _parentPreviewTexture;
         private void OnEnable() => UpdatePreview();
         private void OnDisable() => DisposeTexture();
         private void OnValidate() => ReloadPreviewInstances();
@@ -50,20 +50,30 @@ namespace net.puk06.TexStackEditor.Editor
             }
         }
 
-        public abstract ExtendedRenderTexture? GeneratePreview();
-        public abstract ExtendedRenderTexture? GenerateParentPreview();
+        public abstract RenderTexture? GeneratePreview();
+        public abstract RenderTexture? GenerateParentPreview();
         
         public void DisposeTexture()
         {
-            if (_previewTexture != null) _previewTexture.Dispose();
-            if (_parentPreviewTexture != null) _parentPreviewTexture.Dispose();
+            _previewTexture?.DisposeRenderTexture();
+            _parentPreviewTexture?.DisposeRenderTexture();
+            _previewTexture = null;
+            _parentPreviewTexture = null;
         }
 
         public void UpdatePreview()
         {
             DisposeTexture();
-            _previewTexture = GeneratePreview();
-            _parentPreviewTexture = GenerateParentPreview();
+            try
+            {
+                _previewTexture = GeneratePreview();
+                _parentPreviewTexture = GenerateParentPreview();
+            }
+            catch
+            {
+                DisposeTexture();
+                throw;
+            }
         }
     }
 }

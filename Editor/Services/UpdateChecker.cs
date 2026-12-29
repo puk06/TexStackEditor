@@ -4,7 +4,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using net.puk06.TexStackEditor.Editor.Models;
-using net.puk06.TexStackEditor.Editor.Utils;
+using net.puk06.TexStackEditor.Utils;
 using UnityEditor;
 using UnityEditor.PackageManager;
 using UnityEngine;

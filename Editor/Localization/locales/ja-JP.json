@@ -17,6 +17,8 @@
     "Inspector.TextureLayer.Section.LayerTexture": "レイヤー画像設定",
     "Inspector.TextureLayer.Component.LayerTexture": "レイヤー画像",
 
+    "Inspector.ExternalLayer.Description": "外部ツールレイヤー用のコンポーネントです。外部ツールからテクスチャを取得することでレイヤーが機能します。一緒に色改変なども出来ます。",
+
     "Inspector.LayerNode.Section.LayerConfiguration": "レイヤー設定",
     "Inspector.LayerNode.Section.MaskConfiguration": "マスク設定",
     "Inspector.LayerNode.Section.ColorAdjustmentConfiguration": "色設定",

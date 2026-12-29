@@ -1,5 +1,4 @@
 #nullable enable
-using net.puk06.TexStackEditor.Editor.Models;
 using net.puk06.TexStackEditor.Editor.Services;
 using net.puk06.TexStackEditor.Editor.Utils;
 using UnityEditor;
@@ -9,14 +8,14 @@ namespace net.puk06.TexStackEditor.Editor
 {
     internal abstract class TSELayerNodeInspector : TSEPreviewableInspector
     {
-        public override ExtendedRenderTexture? GeneratePreview()
+        public override RenderTexture? GeneratePreview()
         {
             var component = target as TSELayerNode;
             if (component == null) return null;
 
             return TextureBuilder.BuildNode(component);
         }
-        public override ExtendedRenderTexture? GenerateParentPreview()
+        public override RenderTexture? GenerateParentPreview()
         {
             var component = target as TSELayerNode;
             if (component == null) return null;

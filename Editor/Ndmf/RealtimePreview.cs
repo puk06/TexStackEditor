@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using nadena.dev.ndmf.preview;
 using net.puk06.TexStackEditor.Editor.Extension;
 using net.puk06.TexStackEditor.Editor.Utils;
+using net.puk06.TexStackEditor.Utils;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;

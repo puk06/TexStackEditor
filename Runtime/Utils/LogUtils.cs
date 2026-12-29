@@ -1,9 +1,9 @@
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
-namespace net.puk06.TexStackEditor.Editor.Utils
+namespace net.puk06.TexStackEditor.Utils
 {
-    internal static class LogUtils
+    public static class LogUtils
     {
         private const string LOG_PREFIX = "<color=#0fd2d9>TexStackEditor</color> <color=#ffffff>>";
 
@@ -12,7 +12,7 @@ namespace net.puk06.TexStackEditor.Editor.Utils
         /// </summary>
         /// <param name="message"></param>
         /// <param name="caller"></param>
-        internal static void Log(string message, [CallerMemberName] string caller = "")
+        public static void Log(string message, [CallerMemberName] string caller = "")
         {
             Debug.Log($"{LOG_PREFIX} <color=#0fd99c>{caller}</color> ></color> {message}");
         }
@@ -22,7 +22,7 @@ namespace net.puk06.TexStackEditor.Editor.Utils
         /// </summary>
         /// <param name="message"></param>
         /// <param name="caller"></param>
-        internal static void LogWarning(string message, [CallerMemberName] string caller = "")
+        public static void LogWarning(string message, [CallerMemberName] string caller = "")
         {
             Debug.LogWarning($"{LOG_PREFIX} <color=#0fd99c>{caller}</color> ></color> {message}");
         }
@@ -32,7 +32,7 @@ namespace net.puk06.TexStackEditor.Editor.Utils
         /// </summary>
         /// <param name="message"></param>
         /// <param name="caller"></param>
-        internal static void LogError(string message, [CallerMemberName] string caller = "")
+        public static void LogError(string message, [CallerMemberName] string caller = "")
         {
             Debug.LogError($"{LOG_PREFIX} <color=#0fd99c>{caller}</color> ></color> {message}");
         }

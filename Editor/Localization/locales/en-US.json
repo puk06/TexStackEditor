@@ -17,6 +17,8 @@
     "Inspector.TextureLayer.Section.LayerTexture": "Layer Image Settings",
     "Inspector.TextureLayer.Component.LayerTexture": "Layer Image",
 
+    "Inspector.ExternalLayer.Description": "A component for external tool layers. The layer functions by obtaining a texture from an external tool. Color adjustments can also be made.",
+
     "Inspector.LayerNode.Section.LayerConfiguration": "Layer Configuration",
     "Inspector.LayerNode.Section.MaskConfiguration": "Mask Configuration",
     "Inspector.LayerNode.Section.ColorAdjustmentConfiguration": "Color Settings",
