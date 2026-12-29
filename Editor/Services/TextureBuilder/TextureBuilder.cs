@@ -52,7 +52,7 @@ namespace net.puk06.TexStackEditor.Editor.Services
             }
             catch
             {
-                result?.DisposeRenderTexture();
+                if (result != null) result.DisposeRenderTexture();
                 throw;
             }
         }
@@ -122,7 +122,7 @@ namespace net.puk06.TexStackEditor.Editor.Services
             }
             catch
             {
-                layerProcessedTexture?.DisposeRenderTexture();
+                if (layerProcessedTexture != null) layerProcessedTexture.DisposeRenderTexture();
                 throw;
             }
         }

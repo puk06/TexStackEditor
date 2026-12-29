@@ -55,8 +55,8 @@ namespace net.puk06.TexStackEditor.Editor
         
         public void DisposeTexture()
         {
-            _previewTexture?.DisposeRenderTexture();
-            _parentPreviewTexture?.DisposeRenderTexture();
+            if (_previewTexture != null) _previewTexture.DisposeRenderTexture();
+            if (_parentPreviewTexture != null) _parentPreviewTexture.DisposeRenderTexture();
             _previewTexture = null;
             _parentPreviewTexture = null;
         }
