@@ -150,23 +150,24 @@ namespace net.puk06.TexStackEditor.Editor.Services
         {
             if (!externalLayer.IsActiveTSEComponent()) return null;
 
-            var externalLayerProvider = externalLayer.GetComponent<ITSEExternalLayerProvider>();
-            if (externalLayerProvider == null)
+            if (!externalLayer.TryGetComponent<ITSEExternalLayerProvider>(out var externalLayerProvider))
             {
                 LogUtils.LogError($"External layer '{externalLayer.name}' does not have a component implementing ITSEExternalLayerProvider.");
                 return null;
             }
 
-            var layerTexture = externalLayerProvider.GetExternalLayerTexture();
-            if (layerTexture == null) return null;
+            var size = externalLayerProvider.GetExternalLayerTextureSize();
+            var targetTexture = RenderTextureExtensions.CreateRenderTexture(size.x, size.y);
+            if (targetTexture == null) return null;
 
             try
             {
-                return Process(externalLayer, layerTexture);
+                externalLayerProvider.RenderExternalLayerTexture(targetTexture);
+                return Process(externalLayer, targetTexture);
             }
             finally
             {
-                layerTexture.DisposeRenderTexture();
+                targetTexture.DisposeRenderTexture();
             }
         }
 
