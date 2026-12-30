@@ -75,7 +75,10 @@ namespace net.puk06.TexStackEditor.Utils
             }
         }
 
-        internal static void CopyTo(this RenderTexture destination, Texture source) => Graphics.Blit(source, destination);
+        internal static void CopyTo(this Texture source, RenderTexture destination)
+        {
+            Graphics.Blit(source, destination);
+        }
 
         internal static void DisposeRenderTexture(this RenderTexture? renderTexture)
         {

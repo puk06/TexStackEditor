@@ -137,7 +137,7 @@ namespace net.puk06.TexStackEditor.Editor.Services
 
             try
             {
-                layerTexture.CopyTo(layerTextureSource);
+                layerTextureSource.CopyTo(layerTexture);
                 return Process(layer, layerTexture);
             }
             finally
