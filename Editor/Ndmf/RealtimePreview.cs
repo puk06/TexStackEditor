@@ -174,10 +174,10 @@ namespace net.puk06.TexStackEditor.Editor.Ndmf
             try
             {
                 var targetStacks = group.GetData<ImmutableList<TSELayerStack>>();
-                if (targetStacks == null || targetStacks.IsEmpty) return Task.FromResult<IRenderFilterNode>(new EmptyNode());
+                if (targetStacks == null || targetStacks.IsEmpty) return Task.FromResult<IRenderFilterNode>(EmptyNode.Instance);
 
                 var parentComponents = targetStacks.Where(layerStack => layerStack != null).ToArray();
-                if (parentComponents.Length == 0) return Task.FromResult<IRenderFilterNode>(new EmptyNode());
+                if (parentComponents.Length == 0) return Task.FromResult<IRenderFilterNode>(EmptyNode.Instance);
 
                 foreach (var layerStack in parentComponents)
                 {
@@ -248,7 +248,7 @@ namespace net.puk06.TexStackEditor.Editor.Ndmf
                     processedMaterialDictionary = null;
                 }
 
-                return Task.FromResult<IRenderFilterNode>(new EmptyNode());
+                return Task.FromResult<IRenderFilterNode>(EmptyNode.Instance);
             }
         }
 
@@ -327,8 +327,18 @@ namespace net.puk06.TexStackEditor.Editor.Ndmf
             }
         }
     
-        private class EmptyNode : IRenderFilterNode
+        /// <summary>
+        /// 何もしないステートレスなノード。複数のグループ・世代で共有する。
+        /// 状態や破棄対象のリソースを持たせないこと。
+        /// </summary>
+        private sealed class EmptyNode : IRenderFilterNode
         {
+            public static readonly EmptyNode Instance = new();
+
+            private EmptyNode()
+            {
+            }
+
             public RenderAspects WhatChanged => 0;
 
             public void OnFrame(Renderer original, Renderer proxy)
