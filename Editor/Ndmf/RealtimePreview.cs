@@ -6,7 +6,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using nadena.dev.ndmf.preview;
 using net.puk06.TexStackEditor.Editor.Extension;
-using net.puk06.TexStackEditor.Editor.Utils;
 using net.puk06.TexStackEditor.Utils;
 using UnityEditor;
 using UnityEngine;
@@ -16,48 +15,42 @@ namespace net.puk06.TexStackEditor.Editor.Ndmf
 {
     internal class RealtimePreview : IRenderFilter
     {
+        private const string EditorOnlyTag = "EditorOnly";
+
+        /// <summary>
+        /// GetTargetGroups が保持する依存情報。
+        /// このグループのテクスチャ生成に必要な TSELayerStack だけを扱う。
+        /// </summary>
+        private sealed class StackInfo
+        {
+            public readonly TSELayerStack Stack;
+            public readonly Texture2D TargetTexture;
+
+            public StackInfo(TSELayerStack stack, Texture2D targetTexture)
+            {
+                Stack = stack;
+                TargetTexture = targetTexture;
+            }
+        }
+
+        /// <summary>
+        /// 最終的な RenderGroup を作る前の、同様の依存Stackを持つレンダラーの集まり。
+        /// </summary>
+        private sealed class PendingRenderGroup
+        {
+            public readonly List<StackInfo> Stacks = new();
+            public readonly List<Renderer> Renderers = new();
+        }
+
         public ImmutableList<RenderGroup> GetTargetGroups(ComputeContext context)
         {
-            var avatarGameObjects = context.GetAvatarRoots().Distinct();
-
             var targetRenderGroups = new List<RenderGroup>();
 
-            foreach (var avatarGameObject in avatarGameObjects)
+            foreach (var avatarGameObject in context.GetAvatarRoots().Distinct())
             {
                 try
                 {
-                    var parentComponents = context.GetComponentsInChildren<TSELayerStack>(avatarGameObject, true);
-                    if (parentComponents.Length == 0) continue;
-
-                    foreach (var parentComponent in parentComponents)
-                    {
-                        context.Observe(parentComponent, c => c.TargetTexture, (a, b) => a == b);
-                        context.ActiveInHierarchy(parentComponent.gameObject);
-                        context.Observe(parentComponent.gameObject, go => go.tag);
-                    }
-
-                    context.GetComponentsInChildren<TSELayerNode>(avatarGameObject, true);
-
-                    var targetTextures = parentComponents
-                        .Select(c => c.TargetTexture)
-                        .Distinct();
-
-                    var targetRenderers = new List<Renderer>();
-                    foreach (var avatarRenderer in context.GetComponentsInChildren<Renderer>(avatarGameObject, true).Where(r => r is MeshRenderer or SkinnedMeshRenderer))
-                    {
-                        var materials = context.Observe(avatarRenderer, i => i.sharedMaterials, (a, b) => a != null && b != null && a.SequenceEqual(b));
-                        if (materials == null) continue;
-
-                        if (materials.Any(material => targetTextures.Any(targetTexture => targetTexture != null && material.HasTexture(targetTexture))))
-                        {
-                            targetRenderers.Add(avatarRenderer);
-                        }
-                    }
-
-                    if (targetRenderers.Count > 0)
-                    {
-                        targetRenderGroups.Add(RenderGroup.For(targetRenderers).WithData(avatarGameObject));
-                    }
+                    targetRenderGroups.AddRange(CreateGroupsForAvatar(context, avatarGameObject));
                 }
                 catch (Exception ex)
                 {
@@ -68,6 +61,110 @@ namespace net.puk06.TexStackEditor.Editor.Ndmf
             return targetRenderGroups.ToImmutableList();
         }
 
+        private static List<RenderGroup> CreateGroupsForAvatar(ComputeContext context, GameObject avatarGameObject)
+        {
+            var result = new List<RenderGroup>();
+
+            var layerStacks = context.GetComponentsInChildren<TSELayerStack>(avatarGameObject, true);
+            if (layerStacks.Length == 0) return result;
+
+            var activeStacks = GetActiveStacks(context, layerStacks);
+            if (activeStacks.Count == 0) return result;
+
+            var pendingGroups = new List<PendingRenderGroup>();
+
+            foreach (var renderer in context.GetComponentsInChildren<Renderer>(avatarGameObject, true))
+            {
+                if (renderer is not MeshRenderer and not SkinnedMeshRenderer) continue;
+
+                var materials = context.Observe(renderer, i => i.sharedMaterials, (a, b) => a != null && b != null && a.SequenceEqual(b));
+                if (materials == null) continue;
+
+                var usedStacks = GetUsedStacks(activeStacks, materials);
+                if (usedStacks.Count == 0) continue;
+
+                AddRendererToGroup(pendingGroups, renderer, usedStacks);
+            }
+
+            foreach (var pendingGroup in pendingGroups)
+            {
+                var stacks = pendingGroup.Stacks.Select(info => info.Stack).ToImmutableList();
+                result.Add(RenderGroup.For(pendingGroup.Renderers).WithData(stacks));
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 出力に影響するアクティブな TSELayerStack だけを集める。
+        /// ここで Observe した値が変わると GetTargetGroups が再実行される。
+        /// </summary>
+        private static List<StackInfo> GetActiveStacks(ComputeContext context, TSELayerStack[] layerStacks)
+        {
+            var activeStacks = new List<StackInfo>();
+
+            foreach (var layerStack in layerStacks)
+            {
+                if (layerStack == null) continue;
+
+                if (!context.ActiveInHierarchy(layerStack.gameObject)) continue;
+                if (context.Observe(layerStack.gameObject, go => go.tag) == EditorOnlyTag) continue;
+
+                var targetTexture = context.Observe(layerStack, c => c.TargetTexture, (a, b) => a == b);
+                if (targetTexture == null) continue;
+
+                activeStacks.Add(new StackInfo(layerStack, targetTexture));
+            }
+
+            return activeStacks;
+        }
+
+        private static List<StackInfo> GetUsedStacks(List<StackInfo> activeStacks, Material?[] materials)
+        {
+            var usedStacks = new List<StackInfo>();
+
+            foreach (var stackInfo in activeStacks)
+            {
+                bool isUsed = materials.Any(material => material != null && material.HasTexture(stackInfo.TargetTexture));
+                if (isUsed) usedStacks.Add(stackInfo);
+            }
+
+            return usedStacks;
+        }
+
+        /// <summary>
+        /// 同じ Stack の組み合わせを使うレンダラーは同じ RenderGroup にまとめる。
+        /// Stack の組み合わせが違う場合は別グループにする。
+        /// </summary>
+        private static void AddRendererToGroup(List<PendingRenderGroup> groups, Renderer renderer, List<StackInfo> usedStacks)
+        {
+            foreach (var group in groups)
+            {
+                if (group.Stacks.Count != usedStacks.Count) continue;
+
+                bool sameStacks = true;
+                for (int i = 0; i < usedStacks.Count; i++)
+                {
+                    if (group.Stacks[i].Stack != usedStacks[i].Stack)
+                    {
+                        sameStacks = false;
+                        break;
+                    }
+                }
+
+                if (sameStacks)
+                {
+                    group.Renderers.Add(renderer);
+                    return;
+                }
+            }
+
+            var newGroup = new PendingRenderGroup();
+            newGroup.Stacks.AddRange(usedStacks);
+            newGroup.Renderers.Add(renderer);
+            groups.Add(newGroup);
+        }
+
         public Task<IRenderFilterNode> Instantiate(RenderGroup group, IEnumerable<(Renderer, Renderer)> proxyPairs, ComputeContext context)
         {
             Dictionary<Texture2D, Texture2D>? processedTexturesDictionary = null;
@@ -76,17 +173,15 @@ namespace net.puk06.TexStackEditor.Editor.Ndmf
 
             try
             {
-                var root = group.GetData<GameObject>();
+                var targetStacks = group.GetData<ImmutableList<TSELayerStack>>();
+                if (targetStacks == null || targetStacks.IsEmpty) return Task.FromResult<IRenderFilterNode>(new EmptyNode());
 
-                var parentComponents = root.GetComponentsInChildren<TSELayerStack>(true);
+                var parentComponents = targetStacks.Where(layerStack => layerStack != null).ToArray();
                 if (parentComponents.Length == 0) return Task.FromResult<IRenderFilterNode>(new EmptyNode());
 
-                var childNodeComponents = context.GetComponentsInChildren<TSELayerNode>(root, true);
-                foreach (var childNodeComponent in childNodeComponents)
+                foreach (var layerStack in parentComponents)
                 {
-                    context.Observe(childNodeComponent);
-                    context.ActiveInHierarchy(childNodeComponent.gameObject);
-                    context.Observe(childNodeComponent.gameObject, go => go.tag);
+                    ObserveStackAndChildNodes(context, layerStack);
                 }
 
                 var processedTextures = NdmfProcessor.ProcessAllComponents(parentComponents);
@@ -114,6 +209,8 @@ namespace net.puk06.TexStackEditor.Editor.Ndmf
                         else
                         {
                             var processed = NdmfProcessor.GetProcessedMaterial(materials[i], processedTexturesDictionary);
+                            if (processed == null) continue;
+
                             if (processed != material)
                             {
                                 materialMap.Add(material, processed!);
@@ -152,6 +249,27 @@ namespace net.puk06.TexStackEditor.Editor.Ndmf
                 }
 
                 return Task.FromResult<IRenderFilterNode>(new EmptyNode());
+            }
+        }
+
+        /// <summary>
+        /// この Stack の出力に影響する変更だけを監視する。
+        /// Stack 配下のレイヤーノードに限定することで、他の Stack の変更では再実行されない。
+        /// </summary>
+        private static void ObserveStackAndChildNodes(ComputeContext context, TSELayerStack layerStack)
+        {
+            context.Observe(layerStack, c => c.TargetTexture, (a, b) => a == b);
+            context.ActiveInHierarchy(layerStack.gameObject);
+            context.Observe(layerStack.gameObject, go => go.tag);
+
+            var childNodeComponents = context.GetComponentsInChildren<TSELayerNode>(layerStack.gameObject, true);
+            foreach (var childNodeComponent in childNodeComponents)
+            {
+                if (childNodeComponent == null) continue;
+
+                context.Observe(childNodeComponent);
+                context.ActiveInHierarchy(childNodeComponent.gameObject);
+                context.Observe(childNodeComponent.gameObject, go => go.tag);
             }
         }
 
