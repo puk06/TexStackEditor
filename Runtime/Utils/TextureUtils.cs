@@ -2,9 +2,9 @@ using UnityEngine;
 
 namespace net.puk06.TexStackEditor.Utils
 {
-    public static class TextureUtils
+    internal static class TextureUtils
     {
-        public static void ApplyStreamingMipmaps(this Texture2D texture)
+        internal static void ApplyStreamingMipmaps(this Texture2D texture)
         {
 #if UNITY_EDITOR
             var textureObject = new UnityEditor.SerializedObject(texture);

@@ -2,10 +2,10 @@ using UnityEngine;
 
 namespace net.puk06.TexStackEditor.Utils
 {
-    public static class DummyRenderTexture
+    internal static class DummyRenderTexture
     {
         private static RenderTexture _instance;
-        public static RenderTexture Instance
+        internal static RenderTexture Instance
         {
             get
             {
