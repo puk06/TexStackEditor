@@ -1,0 +1,167 @@
+/*
+BEGIN__TT_COMPUTE_SHADER_HEADER
+
+Language HLSL
+LanguageVersion 2018
+
+TTComputeType General
+
+END__TT_COMPUTE_SHADER_HEADER
+*/
+
+// TexStackEditor layer blender for TexTransCore Engine.
+// This shader uses only RWTexture2D so that it works with both TTCE-Unity and TTCE-Wgpu.
+// Constants are uploaded through cbuffer gv by TTCEGraphicsContext.
+
+cbuffer gv
+{
+    // xy = canvas size, zw = base texture size
+    float4 CanvasInfo;
+    // xy = layer texture size, z = opacity, w = blend mode
+    float4 LayerInfo;
+    // xy = normalized composite position, zw = composite scale
+    float4 CompositePosScale;
+    // x = composite rotation in degrees
+    float4 CompositeRotation;
+}
+
+RWTexture2D<float4> BaseTex;
+RWTexture2D<float4> LayerTex;
+RWTexture2D<float4> TargetTex;
+
+float4 SampleBaseClampBilinear(float2 uv)
+{
+    float2 size = CanvasInfo.zw;
+    float2 scaledPos = uv * size - 0.5;
+    float2 floored = floor(scaledPos);
+    float2 fraction = frac(scaledPos);
+    int2 maxCoord = (int2)size - 1;
+
+    int2 p00 = clamp((int2)floored, int2(0, 0), maxCoord);
+    int2 p10 = clamp((int2)floored + int2(1, 0), int2(0, 0), maxCoord);
+    int2 p01 = clamp((int2)floored + int2(0, 1), int2(0, 0), maxCoord);
+    int2 p11 = clamp((int2)floored + int2(1, 1), int2(0, 0), maxCoord);
+
+    float4 c00 = BaseTex[(uint2)p00];
+    float4 c10 = BaseTex[(uint2)p10];
+    float4 c01 = BaseTex[(uint2)p01];
+    float4 c11 = BaseTex[(uint2)p11];
+
+    float4 up = lerp(c01, c11, fraction.x);
+    float4 down = lerp(c00, c10, fraction.x);
+    return lerp(down, up, fraction.y);
+}
+
+float4 SampleLayerClampBilinear(float2 uv)
+{
+    float2 size = LayerInfo.xy;
+    float2 scaledPos = uv * size - 0.5;
+    float2 floored = floor(scaledPos);
+    float2 fraction = frac(scaledPos);
+    int2 maxCoord = (int2)size - 1;
+
+    int2 p00 = clamp((int2)floored, int2(0, 0), maxCoord);
+    int2 p10 = clamp((int2)floored + int2(1, 0), int2(0, 0), maxCoord);
+    int2 p01 = clamp((int2)floored + int2(0, 1), int2(0, 0), maxCoord);
+    int2 p11 = clamp((int2)floored + int2(1, 1), int2(0, 0), maxCoord);
+
+    float4 c00 = LayerTex[(uint2)p00];
+    float4 c10 = LayerTex[(uint2)p10];
+    float4 c01 = LayerTex[(uint2)p01];
+    float4 c11 = LayerTex[(uint2)p11];
+
+    float4 up = lerp(c01, c11, fraction.x);
+    float4 down = lerp(c00, c10, fraction.x);
+    return lerp(down, up, fraction.y);
+}
+
+float3 BlendColor(float3 baseRgb, float3 layerRgb, int blendMode)
+{
+    if (blendMode == 1)
+    {
+        return baseRgb * layerRgb;
+    }
+
+    if (blendMode == 2)
+    {
+        return 1.0 - (1.0 - baseRgb) * (1.0 - layerRgb);
+    }
+
+    if (blendMode == 3)
+    {
+        return saturate(baseRgb + layerRgb);
+    }
+
+    if (blendMode == 4)
+    {
+        return saturate(baseRgb - layerRgb);
+    }
+
+    if (blendMode == 5)
+    {
+        return min(baseRgb, layerRgb);
+    }
+
+    if (blendMode == 6)
+    {
+        return max(baseRgb, layerRgb);
+    }
+
+    if (blendMode == 7)
+    {
+        return abs(baseRgb - layerRgb);
+    }
+
+    if (blendMode == 8)
+    {
+        float3 low = 2.0 * baseRgb * layerRgb;
+        float3 high = 1.0 - 2.0 * (1.0 - baseRgb) * (1.0 - layerRgb);
+        return lerp(high, low, step(baseRgb, 0.5));
+    }
+
+    return layerRgb;
+}
+
+float4 BlendWithMode(float4 baseCol, float4 layerCol, int blendMode)
+{
+    float3 blendedRgb = BlendColor(baseCol.rgb, layerCol.rgb, blendMode);
+    float3 rgb = lerp(baseCol.rgb, blendedRgb, layerCol.a);
+    float a = layerCol.a + baseCol.a * (1.0 - layerCol.a);
+
+    return float4(rgb, a);
+}
+
+[numthreads(32, 32, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    uint2 canvasSize = (uint2)CanvasInfo.xy;
+    if (id.x >= canvasSize.x || id.y >= canvasSize.y) return;
+
+    float2 uv = (id.xy + 0.5) / CanvasInfo.xy;
+
+    float4 baseCol = SampleBaseClampBilinear(uv);
+
+    float2 layerSizeUV = (LayerInfo.xy / CanvasInfo.xy) * CompositePosScale.zw;
+    float2 layerCenter = CompositePosScale.xy + layerSizeUV * 0.5;
+    float2 delta = uv - layerCenter;
+    float angle = radians(CompositeRotation.x);
+    float cosAngle = cos(angle);
+    float sinAngle = sin(angle);
+    float2 rotated = float2(
+        delta.x * cosAngle - delta.y * sinAngle,
+        delta.x * sinAngle + delta.y * cosAngle
+    );
+    float2 layerUV = rotated / layerSizeUV + 0.5;
+
+    float4 layerCol = float4(0.0, 0.0, 0.0, 0.0);
+    if (layerUV.x >= 0.0 && layerUV.x <= 1.0 && layerUV.y >= 0.0 && layerUV.y <= 1.0)
+    {
+        layerCol = SampleLayerClampBilinear(layerUV);
+    }
+
+    layerCol.a = layerCol.a * LayerInfo.z;
+
+    float4 blended = BlendWithMode(baseCol, layerCol, (int)LayerInfo.w);
+
+    TargetTex[id.xy] = blended;
+}

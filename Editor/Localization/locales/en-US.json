@@ -90,6 +90,16 @@
     "Inspector.LayerNode.Component.AdvancedColorConfiguration.Exposure": "Exposure",
     "Inspector.LayerNode.Component.AdvancedColorConfiguration.Transparency": "Transparency",
 
+    "EditorWindow.Backend.Section": "Graphics Backend",
+    "EditorWindow.Backend.Description": "Switches the graphics backend used for texture blending and color processing. The optional TexTransCore Engine backends are available when TexTransTool is installed; the wgpu backend additionally requires TTCE-Wgpu.",
+    "EditorWindow.Backend.Label": "Graphics Processing",
+    "EditorWindow.Backend.Option.BuiltIn": "Built-in (Unity Compute Shader)",
+    "EditorWindow.Backend.Option.TexTransCoreUnity": "TexTransCore Engine (Unity)",
+    "EditorWindow.Backend.Option.TexTransCoreWgpu": "TexTransCore Engine (Wgpu)",
+    "EditorWindow.Backend.Unavailable": "{0} is not available in this project. Required package: {1}",
+    "EditorWindow.Backend.Button.UseBuiltIn": "Use Built-in backend",
+    "EditorWindow.Backend.WgpuExperimental": "The wgpu backend is experimental. If it cannot be used, processing automatically falls back to the built-in backend.",
+
     "EditorWindow.ComponentManager.Avatar": "Avatar",
     "EditorWindow.ComponentManager.Texture": "Texture: {0} ({1})",
     "EditorWindow.ComponentManager.EnabledComponent.Info": "Only the topmost enabled component is applied at build time. Any components below it will not be processed and will be treated as errors.",

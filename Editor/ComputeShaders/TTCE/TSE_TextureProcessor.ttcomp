@@ -1,0 +1,505 @@
+/*
+BEGIN__TT_COMPUTE_SHADER_HEADER
+
+Language HLSL
+LanguageVersion 2018
+
+TTComputeType General
+
+END__TT_COMPUTE_SHADER_HEADER
+*/
+
+// TexStackEditor texture processor for TexTransCore Engine.
+// This shader uses only RWTexture2D so that it works with both TTCE-Unity and TTCE-Wgpu.
+// Constants are uploaded through cbuffer gv by TTCEGraphicsContext.
+
+cbuffer gv
+{
+    // xy = source size, zw = mask size
+    float4 SizeInfo;
+    // x = useMask, y = maskSelectionType, z = isBackgroundTransparent, w = maskScaleX
+    float4 MaskParams;
+    // x = maskScaleY, y = colorAdjustmentEnabled, z = colorMode, w = advancedColorEnabled
+    float4 MaskParams2;
+    // rgba = normal source color (0..255)
+    float4 NormalSource;
+    // rgba = normal target color (0..255)
+    float4 NormalTarget;
+    // x = v1 weight, y = v1 minimum
+    float4 V1Params;
+    // x = v2 weight, y = v2 radius, z = v2 minimum, w = v2 includeOutside
+    float4 V2Params;
+    // x = v3 gradient width
+    float4 V3Params;
+    // x = hue, y = saturation, z = value, w = brightness
+    float4 Advanced0;
+    // x = contrast, y = gamma, z = exposure, w = transparency
+    float4 Advanced1;
+}
+
+RWTexture2D<float4> SourceTex;
+RWTexture2D<float4> TargetTex;
+RWTexture2D<float4> MaskTex;
+RWTexture2D<float4> V3Gradient;
+
+// Unity built-in shader source. Copyright (c) 2016 Unity Technologies. MIT license.
+
+inline float GammaToLinearSpaceExact(float value)
+{
+    if (value <= 0.04045F)
+        return value / 12.92F;
+    else if (value < 1.0F)
+        return pow((abs(value) + 0.055F) / 1.055F, 2.4F);
+    else
+        return pow(abs(value), 2.2F);
+}
+float4 GammaToLinearSpaceExact(float4 value)
+{
+    return float4(GammaToLinearSpaceExact(value.r), GammaToLinearSpaceExact(value.g), GammaToLinearSpaceExact(value.b), value.a);
+}
+
+inline float LinearToGammaSpaceExact(float value)
+{
+    if (value <= 0.0F)
+        return 0.0F;
+    else if (value <= 0.0031308F)
+        return 12.92F * value;
+    else if (value < 1.0F)
+        return 1.055F * pow(abs(value), 0.4166667F) - 0.055F;
+    else
+        return pow(abs(value), 0.45454545F);
+}
+float4 LinearToGammaSpaceExact(float4 value)
+{
+    return float4(LinearToGammaSpaceExact(value.r), LinearToGammaSpaceExact(value.g), LinearToGammaSpaceExact(value.b), value.a);
+}
+
+float3 RGBtoHSV(float3 arg1)
+{
+    float4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+    float4 P = lerp(float4(arg1.bg, K.wz), float4(arg1.gb, K.xy), step(arg1.b, arg1.g));
+    float4 Q = lerp(float4(P.xyw, arg1.r), float4(arg1.r, P.yzx), step(P.x, arg1.r));
+    float D = Q.x - min(Q.w, Q.y);
+    float E = 1e-10;
+    return float3(abs(Q.z + (Q.w - Q.y) / (6.0 * D + E)), D / (Q.x + E), Q.x);
+}
+float3 HSVtoRGB(float3 arg1)
+{
+    float4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+    float3 P = abs(frac(arg1.xxx + K.xyz) * 6.0 - K.www);
+    return arg1.z * lerp(K.xxx, saturate(P - K.xxx), arg1.y);
+}
+
+int4 ApplyBrightness(int4 color, float brightness)
+{
+    return int4((int3)(color.rgb * brightness), color.a);
+}
+
+int4 ApplyContrast(int4 color, float contrast)
+{
+    int3 contrasted = int3(float3(color.rgb - 128) * contrast + 128.0);
+    return int4(contrasted, color.a);
+}
+
+int4 ApplyGamma(int4 color, float gamma)
+{
+    int3 gammaCorrected = (int3)(pow(saturate(color.rgb / 255.0), gamma) * 255.0);
+    return int4(gammaCorrected, color.a);
+}
+
+int4 ApplyExposure(int4 color, float exposure)
+{
+    float exposureFactor = pow(2.0, exposure);
+    return int4((int3)(color.rgb * exposureFactor), color.a);
+}
+
+int4 ApplyTransparency(int4 color, float transparency)
+{
+    int alpha = (int)(color.a * (1.0 - transparency));
+    return int4(color.rgb, alpha);
+}
+
+int4 AdvancedColorAdjustment(
+    int4 color,
+    float hue,
+    float saturation,
+    float value,
+    float brightness,
+    float contrast,
+    float gamma,
+    float exposure,
+    float transparency
+)
+{
+    if (hue != 0.0 || saturation != 1.0 || value != 1.0)
+    {
+        float3 hsv = RGBtoHSV(float3(color.rgb / 255.0f));
+        if (hue != 0.0) hsv.x = frac(hsv.x + hue);
+        if (saturation != 1.0) hsv.y = saturate(hsv.y * saturation);
+        if (value != 1.0) hsv.z = saturate(hsv.z * value);
+        float3 result = HSVtoRGB(hsv);
+
+        color.rgb = (int3)(result * 255.0);
+    }
+
+    if (brightness != 1.0)
+        color = ApplyBrightness(color, brightness);
+
+    if (contrast != 1.0)
+        color = ApplyContrast(color, contrast);
+
+    if (gamma != 1.0)
+        color = ApplyGamma(color, gamma);
+
+    if (abs(exposure) > 1e-6)
+        color = ApplyExposure(color, exposure);
+
+    if (abs(transparency) > 1e-6)
+        color = ApplyTransparency(color, transparency);
+
+    return color;
+}
+
+float GetColorDistance(int3 c1, int3 c2)
+{
+    float r = (float)(c1.r - c2.r);
+    float g = (float)(c1.g - c2.g);
+    float b = (float)(c1.b - c2.b);
+    return sqrt(r * r + g * g + b * b);
+}
+
+float CalculateColorChangeRate(bool hasIntersection, float intersectionDistance, float distance, float graphWeight, float minValue)
+{
+    if (!hasIntersection || abs(intersectionDistance) < 1e-6) return 1.0;
+    float changeRate = pow(saturate(1.0 - (distance / intersectionDistance)), graphWeight);
+    return max(minValue, changeRate);
+}
+
+void GetRGBIntersectionDistance(
+    int3 baseColor,
+    int3 targetColor,
+    out bool hasIntersection,
+    out float intersectionDistance
+)
+{
+    int dx = targetColor.r - baseColor.r;
+    int dy = targetColor.g - baseColor.g;
+    int dz = targetColor.b - baseColor.b;
+
+    float t_values[6];
+    int count = 0;
+
+    if (dx != 0)
+    {
+        t_values[count++] = (0 - baseColor.r) / (float)dx;
+        t_values[count++] = (255 - baseColor.r) / (float)dx;
+    }
+
+    if (dy != 0)
+    {
+        t_values[count++] = (0 - baseColor.g) / (float)dy;
+        t_values[count++] = (255 - baseColor.g) / (float)dy;
+    }
+
+    if (dz != 0)
+    {
+        t_values[count++] = (0 - baseColor.b) / (float)dz;
+        t_values[count++] = (255 - baseColor.b) / (float)dz;
+    }
+
+    float minPositiveT = 1e30;
+    bool foundAny = false;
+
+    for (int i = 0; i < count; i++)
+    {
+        float t = t_values[i];
+        if (t > 0.0)
+        {
+            float x = baseColor.r + (t * dx);
+            float y = baseColor.g + (t * dy);
+            float z = baseColor.b + (t * dz);
+
+            if (
+                x >= 0.0 && x <= 255.0 &&
+                y >= 0.0 && y <= 255.0 &&
+                z >= 0.0 && z <= 255.0 &&
+                t < minPositiveT
+            )
+            {
+                minPositiveT = t;
+                foundAny = true;
+            }
+        }
+    }
+
+    if (foundAny)
+    {
+        float length = sqrt((dx * dx) + (dy * dy) + (dz * dz));
+        intersectionDistance = minPositiveT * length;
+        hasIntersection = true;
+    }
+    else
+    {
+        intersectionDistance = -1.0;
+        hasIntersection = false;
+    }
+}
+
+int3 BalanceColorAdjustment(
+    int3 pixelColor,
+    int modeVersion,
+
+    int3 sourceColor,
+    int3 targetColor,
+
+    float v1Weight,
+    float v1MinimumValue,
+
+    float v2Radius,
+    float v2Weight,
+    float v2MinimumValue,
+    bool v2IncludeOutside,
+
+    int v3GradientWidth
+)
+{
+    int3 result = pixelColor;
+    float adjustmentFactor = 0.0;
+
+    if (modeVersion == 1)
+    {
+        int3 colorOffset = targetColor - sourceColor;
+        float colorDistance = GetColorDistance(pixelColor, sourceColor);
+
+        bool hasIntersection = false;
+        float intersectionDistance = 1.0;
+        GetRGBIntersectionDistance(sourceColor, pixelColor, hasIntersection, intersectionDistance);
+
+        adjustmentFactor = CalculateColorChangeRate(
+            hasIntersection,
+            intersectionDistance,
+            colorDistance,
+            v1Weight,
+            v1MinimumValue
+        );
+
+        result.r = (int)(pixelColor.r + (colorOffset.r * adjustmentFactor));
+        result.g = (int)(pixelColor.g + (colorOffset.g * adjustmentFactor));
+        result.b = (int)(pixelColor.b + (colorOffset.b * adjustmentFactor));
+    }
+    else if (modeVersion == 2)
+    {
+        int3 colorOffset = targetColor - sourceColor;
+        float colorDistance = GetColorDistance(pixelColor, sourceColor);
+
+        if (colorDistance <= v2Radius)
+        {
+            adjustmentFactor = CalculateColorChangeRate(
+                true,
+                v2Radius,
+                colorDistance,
+                v2Weight,
+                v2MinimumValue
+            );
+        }
+        else if (v2IncludeOutside)
+        {
+            adjustmentFactor = v2MinimumValue;
+        }
+
+        result.r = (int)(pixelColor.r + (colorOffset.r * adjustmentFactor));
+        result.g = (int)(pixelColor.g + (colorOffset.g * adjustmentFactor));
+        result.b = (int)(pixelColor.b + (colorOffset.b * adjustmentFactor));
+    }
+    else if (modeVersion == 3)
+    {
+        const float grayScaleWeightR = 0.299;
+        const float grayScaleWeightG = 0.587;
+        const float grayScaleWeightB = 0.114;
+
+        float grayScale = (
+            grayScaleWeightR * (pixelColor.r / 255.0) +
+            grayScaleWeightG * (pixelColor.g / 255.0) +
+            grayScaleWeightB * (pixelColor.b / 255.0)
+        );
+
+        int x = (int)(saturate(grayScale) * (v3GradientWidth - 1));
+
+        // LUT texture is linear, so convert it to gamma temporarily.
+        float4 gradientColor = LinearToGammaSpaceExact(V3Gradient[uint2((uint)x, 0)]);
+
+        result = int3(gradientColor.rgb * 255.0);
+    }
+
+    return result;
+}
+
+int4 MaskColor(uint2 id)
+{
+    uint2 maskSize = (uint2)SizeInfo.zw;
+    uint2 maskUv = (uint2)((float2)id * float2(MaskParams.w, MaskParams2.x));
+
+    if (maskUv.x >= maskSize.x || maskUv.y >= maskSize.y) return int4(0, 0, 0, 0);
+
+    int4 color = (int4)(LinearToGammaSpaceExact(MaskTex[maskUv]) * 255.0);
+    return color;
+}
+
+int4 ApplyMask(int4 source, int4 color, uint2 id)
+{
+    if (MaskParams.x <= 0.5) return color;
+
+    int4 maskColor = MaskColor(id);
+
+    bool isBackgroundTransparent = MaskParams.z > 0.5;
+    int maskSelectionType = (int)MaskParams.y;
+
+    int4 backgroundColor = isBackgroundTransparent ? int4(0, 0, 0, 0) : source;
+
+    if (maskSelectionType == 0)
+    {
+        return color;
+    }
+
+    if (maskSelectionType == 1 || maskSelectionType == 2) // GrayScale Mask
+    {
+        const float grayScaleWeightR = 0.299;
+        const float grayScaleWeightG = 0.587;
+        const float grayScaleWeightB = 0.114;
+
+        float grayScale = (
+            grayScaleWeightR * (maskColor.r / 255.0) +
+            grayScaleWeightG * (maskColor.g / 255.0) +
+            grayScaleWeightB * (maskColor.b / 255.0)
+        );
+
+        if (isBackgroundTransparent)
+        {
+            if (maskSelectionType == 1) // GrayScale Mask (Black)
+            {
+                return int4(color.rgb, (1 - grayScale) * 255.0);
+            }
+            else // GrayScale Mask (White)
+            {
+                return int4(color.rgb, grayScale * 255.0);
+            }
+        }
+        else
+        {
+            if (maskSelectionType == 1) // GrayScale Mask (Black)
+            {
+                float alpha = 1 - grayScale;
+                return int4(
+                    (color.r * alpha + backgroundColor.r * (1 - alpha)),
+                    (color.g * alpha + backgroundColor.g * (1 - alpha)),
+                    (color.b * alpha + backgroundColor.b * (1 - alpha)),
+                    255
+                );
+            }
+            else // GrayScale Mask (White)
+            {
+                float alpha = grayScale;
+                return int4(
+                    (color.r * alpha + backgroundColor.r * (1 - alpha)),
+                    (color.g * alpha + backgroundColor.g * (1 - alpha)),
+                    (color.b * alpha + backgroundColor.b * (1 - alpha)),
+                    255
+                );
+            }
+        }
+    }
+
+    if (maskSelectionType == 6 || maskSelectionType == 7) // Alpha Mask
+    {
+        float coverage = maskColor.a / 255.0;
+        if (maskSelectionType == 7) coverage = 1 - coverage; // Alpha Mask (Inverted)
+
+        if (isBackgroundTransparent)
+        {
+            return int4(color.rgb, round(color.a * coverage));
+        }
+
+        return int4(
+            round(color.r * coverage + backgroundColor.r * (1 - coverage)),
+            round(color.g * coverage + backgroundColor.g * (1 - coverage)),
+            round(color.b * coverage + backgroundColor.b * (1 - coverage)),
+            round(color.a * coverage + backgroundColor.a * (1 - coverage))
+        );
+    }
+
+    if (maskSelectionType == 3)
+    {
+        return (maskColor.a == 255) ? color : backgroundColor;
+    }
+
+    if (maskSelectionType == 4)
+    {
+        return (maskColor.a != 0) ? color : backgroundColor;
+    }
+
+    if (maskSelectionType == 5)
+    {
+        return (maskColor.a == 0) ? color : backgroundColor;
+    }
+
+    return backgroundColor;
+}
+
+[numthreads(32, 32, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    uint2 size = (uint2)SizeInfo.xy;
+    if (id.x >= size.x || id.y >= size.y) return;
+
+    int4 sourceColor = (int4)(LinearToGammaSpaceExact(SourceTex[id.xy]) * 255.0);
+    int4 color = sourceColor;
+
+    if (MaskParams2.y > 0.5)
+    {
+        int colorMode = (int)MaskParams2.z;
+        if (colorMode == 0)
+        {
+            int3 colorOffset = (int3)NormalTarget.rgb - (int3)NormalSource.rgb;
+            color.rgb += colorOffset;
+        }
+        else
+        {
+            color.rgb = BalanceColorAdjustment(
+                color.rgb,
+
+                colorMode,
+
+                (int3)NormalSource.rgb,
+                (int3)NormalTarget.rgb,
+
+                V1Params.x,
+                V1Params.y,
+
+                V2Params.y,
+                V2Params.x,
+                V2Params.z,
+                V2Params.w > 0.5,
+
+                (int)V3Params.x
+            );
+        }
+    }
+
+    if (MaskParams2.w > 0.5)
+    {
+        color = AdvancedColorAdjustment(
+            color,
+            Advanced0.x,
+            Advanced0.y,
+            Advanced0.z,
+            Advanced0.w,
+            Advanced1.x,
+            Advanced1.y,
+            Advanced1.z,
+            Advanced1.w
+        );
+    }
+
+    color = ApplyMask(sourceColor, color, id.xy);
+    TargetTex[id.xy] = GammaToLinearSpaceExact(saturate(float4(color) / 255.0));
+}

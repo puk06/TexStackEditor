@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using net.puk06.TexStackEditor.Editor.Services;
+using net.puk06.TexStackEditor.Editor.Services.Graphics;
 using net.puk06.TexStackEditor.Editor.Utils;
 using UnityEditor;
 using UnityEngine;
@@ -38,6 +39,7 @@ namespace net.puk06.TexStackEditor.Editor
         private void OnGUI()
         {
             LocalizationUtils.DrawLanguageSelectionPopup();
+            TSEGraphicsBackendGUI.DrawBackendSelector();
 
             var avatars = FindObjectsOfType<VRC_AvatarDescriptor>().Select(c => c.gameObject).ToArray();
             if (avatars.Length == 0) return;

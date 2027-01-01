@@ -108,6 +108,24 @@ Color Changer For Unity と同じ高精度な色改変アルゴリズムをそ�
 
 ---
 
+# グラフィックスバックエンド
+
+テクスチャの合成・色処理に使用する GPU 処理を切り替えられます。
+`Tools/ぷこのつーる/TexStackEditor` を開き、「グラフィックスバックエンド」から選択してください。
+
+- **内蔵 (Unity Compute Shader)**
+  従来の TexStackEditor 内蔵シェーダーを使用します（デフォルト）。
+- **TexTransCore Engine (Unity)**
+  TexTransTool / TexTransCore Engine の Unity バックエンドを使用します。
+  別途 [TexTransTool](https://github.com/ReinaS-64892/TexTransTool) が必要です。
+- **TexTransCore Engine (Wgpu)**
+  TTCE-Wgpu を使用します。
+  別途 TexTransTool と [TTCE-Wgpu](https://github.com/ReinaS-64892/TTCE-Wgpu) が必要です。
+
+TexTransTool 系のバックエンドが利用できない場合や、wgpu バックエンドで処理できない場合は、自動的に内蔵バックエンドへフォールバックします。
+
+---
+
 # このツールの特徴
 
 - レイヤーは2種類のみでシンプル

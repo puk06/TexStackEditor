@@ -94,6 +94,16 @@
     "Inspector.LayerNode.Component.AdvancedColorConfiguration.Exposure": "露出",
     "Inspector.LayerNode.Component.AdvancedColorConfiguration.Transparency": "透明度",
 
+    "EditorWindow.Backend.Section": "グラフィックスバックエンド",
+    "EditorWindow.Backend.Description": "テクスチャの合成や色処理に使用するグラフィックスバックエンドを切り替えます。TexTransTool が導入されている場合に TexTransCore Engine バックエンドを選択できます。wgpu バックエンドを使用するには TTCE-Wgpu も必要です。",
+    "EditorWindow.Backend.Label": "グラフィックス処理",
+    "EditorWindow.Backend.Option.BuiltIn": "内蔵 (Unity Compute Shader)",
+    "EditorWindow.Backend.Option.TexTransCoreUnity": "TexTransCore Engine (Unity)",
+    "EditorWindow.Backend.Option.TexTransCoreWgpu": "TexTransCore Engine (Wgpu)",
+    "EditorWindow.Backend.Unavailable": "{0} はこのプロジェクトでは利用できません。必要なパッケージ: {1}",
+    "EditorWindow.Backend.Button.UseBuiltIn": "内蔵バックエンドを使用する",
+    "EditorWindow.Backend.WgpuExperimental": "wgpu バックエンドは実験的機能です。利用できない場合は自動的に内蔵バックエンドへフォールバックします。",
+
     "EditorWindow.ComponentManager.Avatar": "アバター",
     "EditorWindow.ComponentManager.Texture": "テクスチャ: {0} ({1})",
     "EditorWindow.ComponentManager.EnabledComponent.Info": "有効なコンポーネントのうち、ビルド時に適用されるのは最上位のものだけです。それ以降のコンポーネントは処理されず、エラーとして扱われます。",

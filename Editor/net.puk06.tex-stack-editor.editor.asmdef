@@ -5,6 +5,9 @@
         "net.puk06.tex-stack-editor.runtime",
         "net.puk06.texture-replacer.runtime",
         "net.puk06.color-changer.runtime",
+        "net.rs64.tex-trans-core",
+        "net.rs64.tex-trans-tool.runtime",
+        "net.rs64.ttce-wgpu",
         "nadena.dev.ndmf"
     ],
     "includePlatforms": [
@@ -41,6 +44,16 @@
             "name": "io.github.azukimochi.light-limit-changer",
             "expression": "2.4.0",
             "define": "LLC_2_4_0_OR_NEWER"
+        },
+        {
+            "name": "net.rs64.tex-trans-tool",
+            "expression": "1.0.0",
+            "define": "TSE_CONTAINS_TEX_TRANS_TOOL"
+        },
+        {
+            "name": "net.rs64.ttce-wgpu",
+            "expression": "[0.2.0]",
+            "define": "CONTAINS_TTCE_WGPU"
         }
     ],
     "noEngineReferences": false
